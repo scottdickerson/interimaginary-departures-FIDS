@@ -116,7 +116,7 @@ The comment at the top of [`scripts/setup-kiosk.ps1`](../scripts/setup-kiosk.ps1
 
 The kiosk account exists only after the restart in step 6.
 
-1. On the board, press Ctrl+Alt+Del and choose **Lock**. There is no Sign out option: Windows removes it in the kiosk account.
+1. On the board, press Ctrl+Alt+Del and choose **Lock**. There is no Sign out option: Windows 11 removes it in the kiosk account. (Windows 10 keeps it; there, choose **Sign out** and skip to step 4 after signing in as `admin`.)
 2. Sign in as `admin` (bottom-left of the sign-in screen).
 3. Open PowerShell as administrator. The kiosk account is still signed in behind the lock, which keeps its settings file locked, so sign it out first. List the sessions:
 

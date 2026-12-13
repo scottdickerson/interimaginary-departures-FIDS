@@ -10,9 +10,10 @@ and into the Default profile (the template for new accounts, in case the kiosk a
 ever recreated).
 
 Run from an admin PowerShell (SYSTEM also works) with the kiosk account SIGNED OUT, since its
-registry file is locked while it's signed in. Locking or switching user is not enough, and the
-kiosk account has no Sign out option: from the admin account run "quser", then "logoff <ID>"
-with the kiosk session's ID. Then:
+registry file is locked while it's signed in. Locking or switching user is not enough, and on
+Windows 11 the kiosk account has no Sign out option (Windows 10 has one: Ctrl+Alt+Del > Sign
+out). Without it, from the admin account run "quser", then "logoff <ID>" with the kiosk
+session's ID. Then:
   powershell -ExecutionPolicy Bypass -File <repo>\scripts\kiosk-user-settings.ps1
 The kiosk account exists after it has signed in once (after setup-kiosk.ps1 and a restart).
 Pass -ProfilePath if its folder isn't C:\Users\kioskUser0 (check with: dir C:\Users).

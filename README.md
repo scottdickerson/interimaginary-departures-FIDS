@@ -26,7 +26,7 @@ still runs separately. The API URL is baked in at build time, so set
 `node electron/main.js` self-checks the file mapping (after `yarn build`)
 
 Installing it on the kiosk PC (the app, the API server, and the Windows lockdown):
-**[Kiosk install guide](docs/kiosk-install-guide.md)**. Staff exit: Ctrl+Alt+Del, **Lock**, then sign in as `admin` (Windows removes Sign out in the kiosk account).
+**[Kiosk install guide](docs/kiosk-install-guide.md)**. Staff exit: Ctrl+Alt+Del, **Lock**, then sign in as `admin` (Windows 11 removes Sign out in the kiosk account; Windows 10 keeps it).
 
 ## Running in your local docker
 
