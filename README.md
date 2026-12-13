@@ -14,6 +14,20 @@ Testing the app locally outside of docker from the project directory run
 Use this URL to view the app locally:
 <http://127.0.0.1:8080>
 
+## Running as an Electron kiosk app
+
+The Electron app (`electron/main.js`) serves `build/` on a local port and shows it fullscreen.
+It replaces the "Start UI Server" + "Start Gate Monitor Browser" scheduled tasks; the API server
+still runs separately. The API URL is baked in at build time, so set
+`REACT_APP_SERVER_API_URL` before building if the API is not on `http://127.0.0.1:8080`.
+
+`yarn build && yarn electron` runs it in a normal window for development
+`yarn dist:win` builds the Windows kiosk app as a zip in `dist/`
+`node electron/main.js` self-checks the file mapping (after `yarn build`)
+
+Installing it on the kiosk PC (the app, the API server, and the Windows lockdown):
+**[Kiosk install guide](docs/kiosk-install-guide.md)**. Staff exit: Ctrl+Alt+Del, sign out.
+
 ## Running in your local docker
 
 `docker build -t interimaginary:FIDS .`

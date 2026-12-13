@@ -1,0 +1,163 @@
+# Kiosk install guide (Windows 11)
+
+How to put the departures board on a PC and lock the PC down so visitors only ever see the board.
+
+The board is two programs, and both must be installed on the PC:
+
+| Program | What it does | How it starts |
+|---|---|---|
+| **Departures FIDS** (Electron app, this repository) | Shows the departures board fullscreen | Windows starts it when the kiosk account signs in |
+| **Flights API** (`node server.js`, the `interimaginary-departures-api` repository) | Serves the flight list on port 8080 | A scheduled task starts it at boot, under the admin account |
+
+Without the Flights API the board opens but shows no flights.
+
+> **Not yet proven on Windows.** The app and the scripts were checked on a Mac only: the app was run in a window, and the scripts were copied from the ticket kiosk repository with the app name changed. The scripts also still work on Windows 10 (Pro, Enterprise or Education, 1809 or later); there, add `-NoUpdates` in step 6.
+
+## 1. Check the PC
+
+Open PowerShell and run:
+
+```powershell
+Get-ComputerInfo | select WindowsProductName, WindowsVersion, OsBuildNumber
+```
+
+`OsBuildNumber` should be 22000 or higher (Windows 11).
+
+You also need on the PC:
+
+- An administrator account (called `admin` below).
+- [Node.js](https://nodejs.org/), for the Flights API. The scheduled task expects it at `C:\Program Files\nodejs\node.exe`.
+- [Git](https://git-scm.com/) and [Yarn](https://classic.yarnpkg.com/), to fetch and install the Flights API.
+- [PsExec](https://learn.microsoft.com/sysinternals/downloads/psexec) from Microsoft Sysinternals, for step 6.
+
+## 2. Install the Flights API
+
+As `admin`, in PowerShell:
+
+```powershell
+cd C:\Users\admin\Documents\GitHub
+git clone https://github.com/scottdickerson/interimaginary-departures-api.git
+cd interimaginary-departures-api
+yarn install
+```
+
+The scheduled task in step 5 expects the repository at `C:\Users\admin\Documents\GitHub\interimaginary-departures-api`.
+
+Test it: run `node server.js`, open <http://localhost:8080/flights> in a browser, and check a list of flights appears. Press Ctrl+C to stop it.
+
+## 3. Build the app
+
+On any computer with this repository (Mac or Windows):
+
+```bash
+yarn install
+```
+
+```bash
+yarn dist:win
+```
+
+This writes `dist/win-unpacked/` (the app folder) and `dist/Departures FIDS-<version>-win.zip` (the same folder, zipped for copying).
+
+The Flights API address is built into the app. It defaults to `http://127.0.0.1:8080`, which is right when the API runs on the same PC. To use another address, set `REACT_APP_SERVER_API_URL` before building, not afterwards.
+
+## 4. Copy the app to the PC
+
+Copy the contents of `dist/win-unpacked` (or unzip the zip) to:
+
+```
+C:\Program Files\Departures FIDS
+```
+
+`C:\Program Files\Departures FIDS\Departures FIDS.exe` must exist afterwards. To use another folder, pass `-AppPath` to the script in step 6.
+
+## 5. Set up the scheduled tasks
+
+Open Task Scheduler as `admin`.
+
+| Task (file in this repository) | Do this |
+|---|---|
+| `Scheduled Task to Start API Server.xml` | Import it. It starts `node server.js` at boot. The file names the admin account of the old PC, so in the import window choose **Change User or Group** and pick this PC's `admin`. Windows asks for that account's password when you save. |
+| `Scheduled Task to Start UI Server.xml` | Do not import it (disable it if it is there). The Electron app replaces it. |
+| `Scheduled Task to Start Gate Monitor Browser.xml` | Do not import it (disable it if it is there). The Electron app replaces it. |
+
+Then test before locking anything down: restart the PC, sign in as `admin`, and open <http://localhost:8080/flights>. It should show the flight list without you starting anything. Double-click `C:\Program Files\Departures FIDS\Departures FIDS.exe` to check the board appears with flights on it. Press Alt+F4 to close it.
+
+## 6. Lock the PC down
+
+1. Open a Command Prompt as administrator and run:
+
+   ```
+   PsExec.exe -i -s powershell.exe
+   ```
+
+   A new PowerShell window opens, running as the SYSTEM account. The script needs that; an ordinary administrator window is refused.
+
+2. In that new window, run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\Users\admin\Documents\GitHub\interimaginary-departures-FIDS\scripts\setup-kiosk.ps1
+   ```
+
+   | Option | Use it when |
+   |---|---|
+   | (none) | Updates install and the PC restarts nightly at 3 AM. |
+   | `-UpdateHour 4` | The nightly restart should be at another hour. |
+   | `-NoUpdates` | The PC should never update by itself. Run Windows Update by hand from `admin` now and then. |
+   | `-AppPath "D:\...\Departures FIDS.exe"` | The app is not in `C:\Program Files\Departures FIDS`. |
+
+3. Restart the PC. Windows creates a kiosk account, signs into it by itself, and starts the app.
+
+The comment at the top of [`scripts/setup-kiosk.ps1`](../scripts/setup-kiosk.ps1) lists every Windows setting the script changes.
+
+## 7. Turn off popups in the kiosk account
+
+The kiosk account exists only after the restart in step 6.
+
+1. On the board, press Ctrl+Alt+Del and choose **Sign out**.
+2. Sign in as `admin`.
+3. Open PowerShell as administrator and run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\Users\admin\Documents\GitHub\interimaginary-departures-FIDS\scripts\kiosk-user-settings.ps1
+   ```
+
+   If it says the kiosk account's folder was not found, run `dir C:\Users`, find the kiosk folder (normally `kioskUser0`), and add `-ProfilePath C:\Users\<that folder>`.
+
+4. Restart the PC.
+
+## 8. Check it works
+
+After the restart, without touching the PC:
+
+- The departures board appears by itself, fullscreen, with no taskbar.
+- Flights are listed, and announcements play with sound.
+
+## Day to day
+
+| Task | How |
+|---|---|
+| **Get out of the kiosk** | Ctrl+Alt+Del, **Sign out**, then sign in as `admin`. |
+| **Get back into the kiosk** | Restart the PC. |
+| **Install a new version of the app** | Sign out of the kiosk, sign in as `admin`, replace the contents of `C:\Program Files\Departures FIDS` with the new `dist/win-unpacked`, restart. |
+| **Change the flight data** | Sign in as `admin`, update the `interimaginary-departures-api` repository (`git pull`, then `yarn install`), restart. |
+
+## Remove the lockdown
+
+Open the SYSTEM PowerShell window as in step 6, then run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\Users\admin\Documents\GitHub\interimaginary-departures-FIDS\scripts\remove-kiosk.ps1
+```
+
+Restart. The PC then boots to the normal sign-in screen. Power settings stay as the script set them, and the removed Xbox Game Bar app is not reinstalled.
+
+## Troubleshooting
+
+| Symptom | Likely cause and fix |
+|---|---|
+| `Run this as SYSTEM` | The script was run from an ordinary admin window. Use the window PsExec opens (step 6). |
+| `App not found at ...` | The app is not at `C:\Program Files\Departures FIDS\Departures FIDS.exe`. Redo step 4 or pass `-AppPath`. |
+| Board appears but shows no flights | The Flights API is not running. Sign in as `admin` and open <http://localhost:8080/flights>. If it does not load, check the API Server task in Task Scheduler (its **Last Run Result**, and that it runs as this PC's `admin`), and that step 2's `yarn install` was run. |
+| "This app has been blocked" popups in the kiosk account | Another program is trying to start in the kiosk account. Disable its startup entry or scheduled task; the old Chrome task is the usual one. |
+| Windows Security notifications still appear | Tamper Protection blocked that setting. The script's warning explains how to set it. |

@@ -2,6 +2,7 @@
     "name": "interimaginary-departures-gate-monitor",
     "version": "0.1.0",
     "private": true,
+    "main": "electron/main.js",
     "dependencies": {
         "@testing-library/jest-dom": "^4.2.4",
         "@testing-library/react": "^9.3.2",
@@ -30,7 +31,9 @@
         "eject": "react-scripts eject",
         "storybook": "start-storybook -p 9009 -s public",
         "build-storybook": "build-storybook -s public",
-        "prettier": "prettier --write **"
+        "prettier": "prettier --write **",
+        "electron": "electron . --dev",
+        "dist:win": "yarn build && electron-builder --win --x64"
     },
     "eslintConfig": {
         "extends": "react-app"
@@ -59,9 +62,28 @@
         "@storybook/addons": "^5.2.8",
         "@storybook/react": "^5.2.8",
         "cross-env": "^7.0.3",
+        "electron": "^44.9.0",
+        "electron-builder": "^26.15.3",
         "faker": "^4.1.0",
         "fetch-mock": "^9.11.0",
         "prettier": "^2.3.1",
         "redux-mock-store": "^1.5.4"
+    },
+    "build": {
+        "extends": null,
+        "appId": "org.interimaginary.departures-fids",
+        "productName": "Departures FIDS",
+        "directories": {
+            "buildResources": "electron/resources"
+        },
+        "files": [
+            "electron/**",
+            "build/**",
+            "!node_modules"
+        ],
+        "npmRebuild": false,
+        "win": {
+            "target": "zip"
+        }
     }
 }
