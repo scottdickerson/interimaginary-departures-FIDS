@@ -30,18 +30,20 @@ You also need on the PC:
 - [Git](https://git-scm.com/) and [Yarn](https://classic.yarnpkg.com/), to fetch and install the Flights API.
 - [PsExec](https://learn.microsoft.com/sysinternals/downloads/psexec) from Microsoft Sysinternals, for step 6.
 
-## 2. Install the Flights API
+## 2. Get the repositories and install the Flights API
 
 As `admin`, in PowerShell:
 
 ```powershell
+mkdir -Force C:\Users\admin\Documents\GitHub
 cd C:\Users\admin\Documents\GitHub
+git clone https://github.com/scottdickerson/interimaginary-departures-FIDS.git
 git clone https://github.com/scottdickerson/interimaginary-departures-api.git
 cd interimaginary-departures-api
 yarn install
 ```
 
-The scheduled task in step 5 expects the repository at `C:\Users\admin\Documents\GitHub\interimaginary-departures-api`.
+This repository (`interimaginary-departures-FIDS`) is cloned too because steps 5 to 7 use its scheduled task file and its scripts; it needs no `yarn install` on this PC. The scheduled task in step 5 expects the API at `C:\Users\admin\Documents\GitHub\interimaginary-departures-api`.
 
 Test it: run `node server.js`, open <http://localhost:8080/flights> in a browser, and check a list of flights appears. Press Ctrl+C to stop it.
 
@@ -77,7 +79,7 @@ Open Task Scheduler as `admin`.
 
 | Task (file in this repository) | Do this |
 |---|---|
-| `Scheduled Task to Start API Server.xml` | Import it. It starts `node server.js` at boot. The file names the admin account of the old PC, so in the import window choose **Change User or Group** and pick this PC's `admin`. Windows asks for that account's password when you save. |
+| `Scheduled Task to Start API Server.xml` | Import it from `C:\Users\admin\Documents\GitHub\interimaginary-departures-FIDS`. It starts `node server.js` at boot. The file names the admin account of the old PC, so in the import window choose **Change User or Group** and pick this PC's `admin`. Windows asks for that account's password when you save. |
 | `Scheduled Task to Start UI Server.xml` | Do not import it (disable it if it is there). The Electron app replaces it. |
 | `Scheduled Task to Start Gate Monitor Browser.xml` | Do not import it (disable it if it is there). The Electron app replaces it. |
 

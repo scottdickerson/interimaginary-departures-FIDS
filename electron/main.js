@@ -2,7 +2,13 @@
 // it fullscreen. Replaces the old "serve -s build" + Chrome fullscreen pair. The flights API
 // (interimaginary-departures-api) still runs separately; its URL is baked in at build time
 // via REACT_APP_SERVER_API_URL.
-const { app, BrowserWindow, powerSaveBlocker, screen } = require('electron')
+const {
+    app,
+    BrowserWindow,
+    Menu,
+    powerSaveBlocker,
+    screen,
+} = require('electron')
 const http = require('http')
 const fs = require('fs')
 const path = require('path')
@@ -86,6 +92,9 @@ if (require.main === module && !process.versions.electron) {
             return
         }
         const port = await serveBuild()
+        // No menu means none of its shortcuts: Ctrl+W would close the board (and Windows does not
+        // relaunch it), Ctrl+Shift+I would open DevTools. Staff exit is Ctrl+Alt+Del, sign out.
+        if (!DEV) Menu.setApplicationMenu(null)
         const win = new BrowserWindow({
             kiosk: !DEV,
             frame: DEV,
