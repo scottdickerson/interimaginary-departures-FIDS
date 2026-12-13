@@ -116,9 +116,21 @@ The comment at the top of [`scripts/setup-kiosk.ps1`](../scripts/setup-kiosk.ps1
 
 The kiosk account exists only after the restart in step 6.
 
-1. On the board, press Ctrl+Alt+Del and choose **Sign out**.
-2. Sign in as `admin`.
-3. Open PowerShell as administrator and run:
+1. On the board, press Ctrl+Alt+Del and choose **Lock**. There is no Sign out option: Windows removes it in the kiosk account.
+2. Sign in as `admin` (bottom-left of the sign-in screen).
+3. Open PowerShell as administrator. The kiosk account is still signed in behind the lock, which keeps its settings file locked, so sign it out first. List the sessions:
+
+   ```powershell
+   quser
+   ```
+
+   Find the kiosk row (normally `kioskUser0`) and note its ID, then:
+
+   ```powershell
+   logoff <ID>
+   ```
+
+4. In the same window, run:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File C:\Users\admin\Documents\GitHub\interimaginary-departures-FIDS\scripts\kiosk-user-settings.ps1
@@ -126,7 +138,7 @@ The kiosk account exists only after the restart in step 6.
 
    If it says the kiosk account's folder was not found, run `dir C:\Users`, find the kiosk folder (normally `kioskUser0`), and add `-ProfilePath C:\Users\<that folder>`.
 
-4. Restart the PC.
+5. Restart the PC.
 
 ## 8. Check it works
 
@@ -139,9 +151,10 @@ After the restart, without touching the PC:
 
 | Task | How |
 |---|---|
-| **Get out of the kiosk** | Ctrl+Alt+Del, **Sign out**, then sign in as `admin`. |
+| **Get out of the kiosk** | Ctrl+Alt+Del, **Lock** (or Win+L), then sign in as `admin`. The board keeps running in the kiosk account behind the lock. |
+| **Sign the kiosk account out completely** | As `admin`, in an administrator PowerShell: `quser`, then `logoff <ID>` with the kiosk row's ID. |
 | **Get back into the kiosk** | Restart the PC. |
-| **Install a new version of the app** | Sign out of the kiosk, sign in as `admin`, replace the contents of `C:\Program Files\Departures FIDS` with the new `dist/win-unpacked`, restart. |
+| **Install a new version of the app** | Get out of the kiosk and sign the kiosk account out completely (the two rows above), then replace the contents of `C:\Program Files\Departures FIDS` with the new `dist/win-unpacked`, restart. |
 | **Change the flight data** | Sign in as `admin`, update the `interimaginary-departures-api` repository (`git pull`, then `yarn install`), restart. |
 
 ## Remove the lockdown
@@ -162,4 +175,5 @@ Restart. The PC then boots to the normal sign-in screen. Power settings stay as 
 | `App not found at ...` | The app is not at `C:\Program Files\Departures FIDS\Departures FIDS.exe`. Redo step 4 or pass `-AppPath`. |
 | Board appears but shows no flights | The Flights API is not running. Sign in as `admin` and open <http://localhost:8080/flights>. If it does not load, check the API Server task in Task Scheduler (its **Last Run Result**, and that it runs as this PC's `admin`), and that step 2's `yarn install` was run. |
 | "This app has been blocked" popups in the kiosk account | Another program is trying to start in the kiosk account. Disable its startup entry or scheduled task; the old Chrome task is the usual one. |
+| `couldn't load ...NTUSER.DAT` from `kiosk-user-settings.ps1` | The kiosk account is still signed in. Run `quser` and `logoff <ID>` (step 7), then run the script again. If `reg query HKU` lists `KioskSettingsTemp`, run `reg unload HKU\KioskSettingsTemp` first. |
 | Windows Security notifications still appear | Tamper Protection blocked that setting. The script's warning explains how to set it. |

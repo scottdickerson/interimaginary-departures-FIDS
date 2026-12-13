@@ -93,7 +93,7 @@ if (require.main === module && !process.versions.electron) {
         }
         const port = await serveBuild()
         // No menu means none of its shortcuts: Ctrl+W would close the board (and Windows does not
-        // relaunch it), Ctrl+Shift+I would open DevTools. Staff exit is Ctrl+Alt+Del, sign out.
+        // relaunch it), Ctrl+Shift+I would open DevTools. Staff exit is Ctrl+Alt+Del, Lock.
         if (!DEV) Menu.setApplicationMenu(null)
         const win = new BrowserWindow({
             kiosk: !DEV,

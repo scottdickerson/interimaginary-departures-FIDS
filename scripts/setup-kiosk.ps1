@@ -42,7 +42,10 @@ Must run as SYSTEM (not just Administrator). From an admin Command Prompt:
   PsExec.exe -i -s powershell.exe
 then in that window:
   powershell -ExecutionPolicy Bypass -File <repo>\scripts\setup-kiosk.ps1 [-Mode Restricted]
-Restart afterwards. Staff exit: Ctrl+Alt+Del, sign out.
+Restart afterwards. Staff exit: Ctrl+Alt+Del, Lock (or Win+L), then sign in as admin. In
+Restricted mode Windows removes Sign out from that screen (its "Remove Logoff" policy), and the
+kiosk account stays signed in behind the lock; "quser" then "logoff <ID>" from an admin
+PowerShell signs it out.
 
 To remove it, run the same way with -Remove (or run remove-kiosk.ps1), then restart.
 #>
