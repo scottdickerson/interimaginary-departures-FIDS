@@ -3,7 +3,8 @@ Turns off per-account popups for the kiosk account: app notifications (including
 Windows Backup reminder), the notification panel, "Let's finish setting up your device",
 the welcome screen after updates, tips and suggestions, the search box, and OneDrive starting
 at sign-in. Also turns off three- and four-finger touch gestures (Windows 11 only; no effect on
-Windows 10) and shows the taskbar on the main display only.
+Windows 10), shows the taskbar on the main display only, and copies the display scale (the Scale
+dropdown in Settings > System > Display) from the account that runs this script.
 
 These are per-account settings, so they're written into the kiosk account's registry file
 and into the Default profile (the template for new accounts, in case the kiosk account is
@@ -57,6 +58,19 @@ function Set-AccountSettings([string]$HiveFile, [string]$Label) {
     foreach ($s in $settings) {
       reg.exe add "$mount\$($s.Key)" /v $s.Name /t REG_DWORD /d $s.Value /f | Out-Null
       if ($LASTEXITCODE -ne 0) { throw "$Label`: couldn't set $($s.Name)." }
+    }
+
+    # Display scale: copy the Scale dropdown choice (Settings > System > Display) of the account
+    # running this script. Scale is per account and the kiosk account can't open Settings.
+    # Windows stores it per monitor, as steps from that monitor's recommended scale, so copying
+    # gives the same scale on the same monitor. No key means the dropdown was never changed.
+    $scale = 'Control Panel\Desktop\PerMonitorSettings'
+    if (Test-Path "HKCU:\$scale") {
+      reg.exe copy "HKCU\$scale" "$mount\$scale" /s /f | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw "$Label`: couldn't copy the display scale." }
+      Write-Host "$Label`: display scale copied from $env:USERNAME."
+    } else {
+      Write-Warning "$Label`: $env:USERNAME has no saved display scale, so none was copied. Set Scale in Settings > System > Display as the admin (pick another value, then the one you want), and run this again from that account (not as SYSTEM)."
     }
 
     # Remove OneDrive from the account's startup entries (the name varies: OneDrive, OneDriveSetup).
