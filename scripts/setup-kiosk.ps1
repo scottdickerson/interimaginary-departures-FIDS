@@ -14,7 +14,9 @@ Windows creates its own kiosk account and signs into it automatically at boot.
 Both modes also set machine-wide policies (every account, including admins):
   - Touch lockdown: no swipe-in from any screen edge (AllowEdgeSwipe=0), no Widgets board
     (AllowNewsAndInterests=0; on Windows 10 the taskbar news feed, EnableFeeds=0), no Store apps running in the background (LetAppsRunInBackground=2),
-    no automatic Store app updates (AutoDownload=2; update them by hand from the Store as an admin).
+    no automatic Store app updates (AutoDownload=2; update them by hand from the Store as an admin),
+    Edge doesn't start on its own (StartupBoostEnabled=0, BackgroundModeEnabled=0), and Office's
+    "Office Feature Updates" scheduled tasks are disabled (-Remove does not re-enable them).
     Search stays on for admins; kiosk-user-settings.ps1 hides the search box in the kiosk account only.
   - No Xbox Game Bar: game recording off (AllowGameDVR=0), and the Game Bar app is uninstalled
     for every account. It treats fullscreen kiosk apps as games, and its background task
@@ -85,6 +87,9 @@ $policies = @(
   @{ Key = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground'; Value = 2 }
   # Store apps don't update themselves (2 = off). A freshly updated app starts in the kiosk account, where restricted mode blocks it with a popup.
   @{ Key = 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore'; Name = 'AutoDownload'; Value = 2 }
+  # Edge doesn't start on its own: no preload at sign-in, no running in the background. Restricted mode blocks msedge.exe with a popup.
+  @{ Key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'StartupBoostEnabled'; Value = 0 }
+  @{ Key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'BackgroundModeEnabled'; Value = 0 }
   # No Windows game recording, which Xbox Game Bar is built on.
   @{ Key = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR'; Name = 'AllowGameDVR'; Value = 0 }
   # Windows Update: no notifications (2 = none, including restart warnings) ...
@@ -212,6 +217,12 @@ foreach ($name in $removeApps) {
     Write-Warning "Couldn't remove $name`: $($_.Exception.Message). Try from an admin PowerShell: Get-AppxPackage -AllUsers $name | Remove-AppxPackage -AllUsers"
   }
 }
+
+# Office's feature updater (sdxhelper.exe) starts in the signed-in account, where restricted mode
+# blocks it with a popup. Finds nothing if Office isn't installed. An Office update can switch
+# the tasks back on; uninstall Office if the PC doesn't need it.
+Get-ScheduledTask -TaskPath '\Microsoft\Office\' -TaskName 'Office Feature Updates*' -ErrorAction SilentlyContinue |
+  Disable-ScheduledTask | ForEach-Object { Write-Host "Disabled task $($_.TaskName)." }
 
 # Never sleep or blank the screen on AC power; the app also holds the display awake while running.
 powercfg /change standby-timeout-ac 0
