@@ -30,8 +30,9 @@ Both modes also set machine-wide policies (every account, including admins):
     back to the nightly schedule. Windows 10 gets no updates since October 2025 unless the PC
     has Extended Security Updates, so use -NoUpdates there.
   - Nightly restart: a "Kiosk Nightly Reboot" scheduled task restarts the PC every day at
-    -UpdateHour, with or without updates (Windows Update alone only restarts when an update
-    needs it). -Remove deletes the task.
+    -RebootHour (default 4 = 4 AM), with or without updates (Windows Update alone only restarts
+    when an update needs it). An hour after -UpdateHour by default, so updates have time to
+    install first. -Remove deletes the task.
   - No Windows Security notifications (Defender keeps running) and no crash dialogs.
   - Power: never sleep, never turn off the display, hibernate off.
 -Remove clears the policies (power settings are left as they are, and removed apps aren't
@@ -63,6 +64,8 @@ param(
   [string]$Mode = 'Restricted',
   [ValidateRange(0, 23)]
   [int]$UpdateHour = 3,
+  [ValidateRange(0, 23)]
+  [int]$RebootHour = 4,
   [switch]$NoUpdates,
   [switch]$Remove
 )
@@ -250,8 +253,8 @@ foreach ($svc in Get-CimInstance Win32_Service | Where-Object PathName -match $d
 Get-ScheduledTask | Where-Object { $_.Actions.Execute -match $dell } |
   Disable-ScheduledTask | ForEach-Object { Write-Host "Disabled task $($_.TaskName)." }
 
-# Restart every night at $UpdateHour. Windows Update only restarts on nights an update needs it.
-$rebootTime = '{0:00}:00' -f $UpdateHour
+# Restart every night at $RebootHour. Windows Update only restarts on nights an update needs it.
+$rebootTime = '{0:00}:00' -f $RebootHour
 schtasks.exe /Create /TN $rebootTask /SC DAILY /ST $rebootTime /RU SYSTEM /RL HIGHEST /TR 'shutdown.exe /r /f /t 0' /F | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Couldn't create the '$rebootTask' scheduled task." }
 Write-Host "Scheduled task '$rebootTask' restarts the PC daily at $rebootTime."

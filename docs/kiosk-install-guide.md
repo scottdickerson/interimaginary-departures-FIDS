@@ -103,12 +103,28 @@ Then test before locking anything down: restart the PC, sign in as `admin`, and 
 
    | Option | Use it when |
    |---|---|
-   | (none) | Updates install and the PC restarts nightly at 3 AM. |
-   | `-UpdateHour 4` | The nightly restart should be at another hour. |
+   | (none) | Updates install at 3 AM and the PC restarts every night at 4 AM. |
+   | `-RebootHour 5` | The nightly restart should be at another hour (0 to 23). |
+   | `-UpdateHour 2` | Updates should install at another hour. Keep it before the restart hour. |
    | `-NoUpdates` | The PC should never update by itself. Run Windows Update by hand from `admin` now and then. |
    | `-AppPath "D:\...\Departures FIDS.exe"` | The app is not in `C:\Program Files\Departures FIDS`. |
 
 3. Restart the PC. Windows creates a kiosk account, signs into it by itself, and starts the app.
+
+Besides locking the PC down, the script does two things worth knowing about:
+
+- **Nightly restart.** It creates a scheduled task named `Kiosk Nightly Reboot` that restarts the PC every day at 4 AM. The kiosk account signs back in and the board starts by itself. To check it, run `schtasks /Query /TN "Kiosk Nightly Reboot" /V /FO LIST` and look at **Next Run Time**.
+- **Popup fixes.** In the kiosk account Windows blocks every program except the board and shows a popup each time. The script switches off the programs known to cause this:
+
+    | Program | What the script does |
+    | --- | --- |
+    | Microsoft Store apps updating themselves | Turns automatic Store updates off. Update them by hand from the Store as `admin`. |
+    | Microsoft Edge (`msedge.exe`) | Stops it preloading at sign-in and running in the background. It still opens normally for `admin`. |
+    | Office's updater (`sdxhelper.exe`) | Disables the two `Office Feature Updates` scheduled tasks. An Office update can switch them back on; run the script again, or uninstall Office if the PC does not need it. |
+    | Dell's preinstalled helpers (SupportAssist, Dell Update, Trusted Device and the like) | Disables every service and scheduled task that runs from `Program Files\Dell`. If the script warns that one could not be disabled, uninstall it in Settings > Apps. |
+    | Xbox Game Bar | Uninstalls it. |
+
+    For any other popup, see [Find what causes a "blocked" popup](#find-what-causes-a-blocked-popup).
 
 The comment at the top of [`scripts/setup-kiosk.ps1`](../scripts/setup-kiosk.ps1) lists every Windows setting the script changes.
 
@@ -165,7 +181,7 @@ Open the SYSTEM PowerShell window as in step 6, then run:
 powershell -ExecutionPolicy Bypass -File C:\Users\admin\Documents\GitHub\interimaginary-departures-FIDS\scripts\remove-kiosk.ps1
 ```
 
-Restart. The PC then boots to the normal sign-in screen. Power settings stay as the script set them, and the removed Xbox Game Bar app is not reinstalled.
+Restart. The PC then boots to the normal sign-in screen. The nightly restart task is deleted. Power settings stay as the script set them, the removed Xbox Game Bar app is not reinstalled, and the disabled Office tasks and Dell services stay disabled.
 
 ## Troubleshooting
 
