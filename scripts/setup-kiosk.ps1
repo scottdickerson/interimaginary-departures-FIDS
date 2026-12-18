@@ -16,7 +16,9 @@ Both modes also set machine-wide policies (every account, including admins):
     (AllowNewsAndInterests=0; on Windows 10 the taskbar news feed, EnableFeeds=0), no Store apps running in the background (LetAppsRunInBackground=2),
     no automatic Store app updates (AutoDownload=2; update them by hand from the Store as an admin),
     Edge doesn't start on its own (StartupBoostEnabled=0, BackgroundModeEnabled=0), and Office's
-    "Office Feature Updates" scheduled tasks are disabled (-Remove does not re-enable them).
+    "Office Feature Updates" scheduled tasks are disabled, as are the services and scheduled
+    tasks of Dell's preinstalled helpers, anything under Program Files\Dell (-Remove does not
+    re-enable any of these).
     Search stays on for admins; kiosk-user-settings.ps1 hides the search box in the kiosk account only.
   - No Xbox Game Bar: game recording off (AllowGameDVR=0), and the Game Bar app is uninstalled
     for every account. It treats fullscreen kiosk apps as games, and its background task
@@ -27,6 +29,9 @@ Both modes also set machine-wide policies (every account, including admins):
     Update by hand from an admin account now and then. Rerunning without -NoUpdates switches
     back to the nightly schedule. Windows 10 gets no updates since October 2025 unless the PC
     has Extended Security Updates, so use -NoUpdates there.
+  - Nightly restart: a "Kiosk Nightly Reboot" scheduled task restarts the PC every day at
+    -UpdateHour, with or without updates (Windows Update alone only restarts when an update
+    needs it). -Remove deletes the task.
   - No Windows Security notifications (Defender keeps running) and no crash dialogs.
   - Power: never sleep, never turn off the display, hibernate off.
 -Remove clears the policies (power settings are left as they are, and removed apps aren't
@@ -120,7 +125,10 @@ $retired = @(
   @{ Key = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search'; Name = 'DisableSearch' }
 ) + $unusedUpdates
 
+$rebootTask = 'Kiosk Nightly Reboot'
+
 if ($Remove) {
+  Unregister-ScheduledTask -TaskName $rebootTask -Confirm:$false -ErrorAction SilentlyContinue
   $obj.Configuration = $null
   Set-CimInstance -CimInstance $obj
   foreach ($p in $policies + $retired) {
@@ -223,6 +231,30 @@ foreach ($name in $removeApps) {
 # the tasks back on; uninstall Office if the PC doesn't need it.
 Get-ScheduledTask -TaskPath '\Microsoft\Office\' -TaskName 'Office Feature Updates*' -ErrorAction SilentlyContinue |
   Disable-ScheduledTask | ForEach-Object { Write-Host "Disabled task $($_.TaskName)." }
+
+# Dell's preinstalled helpers (SupportAssist, Dell Update, Trusted Device and the like) are services
+# and tasks that start a small program in the signed-in account, where restricted mode blocks it
+# with a popup. Matched by install folder, so it finds nothing on a PC that isn't a Dell.
+# ponytail: disables every Dell service, not only the ones seen in the AppLocker log; narrow the
+# match if the kiosk ever needs one (a Dell dock or display tool, say).
+$dell = '\\Program Files( \(x86\))?\\Dell\\'
+foreach ($svc in Get-CimInstance Win32_Service | Where-Object PathName -match $dell) {
+  try {
+    Stop-Service $svc.Name -Force -ErrorAction SilentlyContinue
+    Set-Service $svc.Name -StartupType Disabled -ErrorAction Stop
+    Write-Host "Disabled service $($svc.DisplayName)."
+  } catch {
+    Write-Warning "Couldn't disable service $($svc.DisplayName): $($_.Exception.Message). Uninstall it from Settings > Apps instead."
+  }
+}
+Get-ScheduledTask | Where-Object { $_.Actions.Execute -match $dell } |
+  Disable-ScheduledTask | ForEach-Object { Write-Host "Disabled task $($_.TaskName)." }
+
+# Restart every night at $UpdateHour. Windows Update only restarts on nights an update needs it.
+$rebootTime = '{0:00}:00' -f $UpdateHour
+schtasks.exe /Create /TN $rebootTask /SC DAILY /ST $rebootTime /RU SYSTEM /RL HIGHEST /TR 'shutdown.exe /r /f /t 0' /F | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Couldn't create the '$rebootTask' scheduled task." }
+Write-Host "Scheduled task '$rebootTask' restarts the PC daily at $rebootTime."
 
 # Never sleep or blank the screen on AC power; the app also holds the display awake while running.
 powercfg /change standby-timeout-ac 0
