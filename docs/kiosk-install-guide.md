@@ -174,7 +174,33 @@ Restart. The PC then boots to the normal sign-in screen. Power settings stay as 
 | `Run this as SYSTEM` | The script was run from an ordinary admin window. Use the window PsExec opens (step 6). |
 | `App not found at ...` | The app is not at `C:\Program Files\Departures FIDS\Departures FIDS.exe`. Redo step 4 or pass `-AppPath`. |
 | Board appears but shows no flights | The Flights API is not running. Sign in as `admin` and open <http://localhost:8080/flights>. If it does not load, check the API Server task in Task Scheduler (its **Last Run Result**, and that it runs as this PC's `admin`), and that step 2's `yarn install` was run. |
-| "This app has been blocked" popups in the kiosk account | Another program is trying to start in the kiosk account. Disable its startup entry or scheduled task; the old Chrome task is the usual one. |
+| "This app has been blocked" popups in the kiosk account | Another program is trying to start in the kiosk account. See [Find what causes a "blocked" popup](#find-what-causes-a-blocked-popup) below. |
 | `couldn't load ...NTUSER.DAT` from `kiosk-user-settings.ps1` | The kiosk account is still signed in. Run `quser` and `logoff <ID>` (step 7), then run the script again. If `reg query HKU` lists `KioskSettingsTemp`, run `reg unload HKU\KioskSettingsTemp` first. |
 | Board is too big or too small in the kiosk account | Resolution and orientation are shared by every account: set them as `admin` in Settings > System > Display. Scale is per account: set it as `admin` on the same page, then run `kiosk-user-settings.ps1` again as `admin` (step 7), which copies it to the kiosk account. |
 | Windows Security notifications still appear | Tamper Protection blocked that setting. The script's warning explains how to set it. |
+
+## Find what causes a "blocked" popup
+
+In the kiosk account Windows only lets the board run. When anything else tries to start there, Windows blocks it and shows a popup over the board. Windows also writes each block to a log, which names the program.
+
+1. Get out of the kiosk and sign in as `admin` (see [Day to day](#day-to-day)).
+2. Open an administrator PowerShell and list what was blocked in the last day, most frequent first:
+
+    ```powershell
+    Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-AppLocker/Packaged app-Execution','Microsoft-Windows-AppLocker/EXE and DLL'; Id=8004,8022; StartTime=(Get-Date).AddDays(-1)} | Group-Object Message | Sort-Object Count -Descending | Format-Table Count,Name -Wrap
+    ```
+
+3. To match a popup to its entry by time, list the latest 20 blocks with their times:
+
+    ```powershell
+    Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-AppLocker/Packaged app-Execution','Microsoft-Windows-AppLocker/EXE and DLL'; Id=8004,8022} -MaxEvents 20 | Format-List TimeCreated,Message
+    ```
+
+4. Fix it according to what the entry names:
+
+    | The entry names | Fix |
+    | --- | --- |
+    | A package, such as `Microsoft.YourPhone` or `MSTeams` | It is a Microsoft Store app. If the PC does not need it, add its name to `$removeApps` in `scripts/setup-kiosk.ps1` and run the script again (step 6). |
+    | A path ending in `.exe` | It is an ordinary program, often an updater or a leftover scheduled task such as the old Chrome one. Disable its startup entry or its task in Task Scheduler. |
+
+If PowerShell answers `No events were found`, the popup does not come from this lockdown. Note its exact wording and look for that instead.
